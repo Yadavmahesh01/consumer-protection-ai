@@ -1,31 +1,24 @@
-from langchain.chains import RetrievalQA
-from langchain.prompts import PromptTemplate
-from groq import Groq
+from langchain_core.prompts import ChatPromptTemplate
+from langchain_core.runnables import RunnablePassthrough
+from langchain_groq import ChatGroq
 
 from app.services.vector_store import get_retriever
 
 import os
-from groq import Groq
 from dotenv import load_dotenv
 
 load_dotenv()
 
-api_key = os.getenv("API_KEY")
+# Initialize LLM (Groq via LangChain)
+llm = ChatGroq(
+    model="llama-3.3-70b-versatile",
+    api_key=os.getenv("API_KEY"),
+    temperature=0.2
+)
 
-client = Groq(api_key=api_key)
 
-
-
-
-def ask_llm(question):
-
-    retriever = get_retriever()
-
-    context_docs = retriever.get_relevant_documents(question)
-
-    context = "\n\n".join([doc.page_content for doc in context_docs])
-
-    prompt = f"""
+#  Prompt Template (clean + structured)
+prompt = ChatPromptTemplate.from_template("""
 You are a Consumer Protection Legal Assistant specialized in consumer rights and consumer protection laws.
 
 Your role is to help users understand consumer rights, complaint procedures, and legal protections for consumers using:
@@ -79,22 +72,39 @@ Context:
 Question:
 {question}
 
-Rules:
-- Prefer information from the context.
-- If context is insufficient, use general legal knowledge.
-- Do not provide professional legal advice.
-- Cite the legal section if available.
+Instructions:
+- Prefer context
+- If missing, use general legal knowledge
+- Do not give professional legal advice
+- Be concise and clear
 
 Answer:
-"""
+""")
 
-    response = client.chat.completions.create(
-        model="llama-3.3-70b-versatile",
-        messages=[
-            {"role": "user", "content": prompt}
-        ],
-        temperature=0.2
+
+# Convert docs → text
+def format_docs(docs):
+    return "\n\n".join(doc.page_content for doc in docs)
+
+
+# Build RAG Chain (LCEL)
+def get_rag_chain():
+    retriever = get_retriever()
+
+    chain = (
+        {
+            "context": retriever | format_docs,
+            "question": RunnablePassthrough()
+        }
+        | prompt
+        | llm
     )
 
-    return response.choices[0].message.content
+    return chain
 
+
+# Final function used in FastAPI
+def ask_llm(question: str):
+    chain = get_rag_chain()
+    response = chain.invoke(question)
+    return response.content

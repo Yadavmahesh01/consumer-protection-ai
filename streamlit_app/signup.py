@@ -15,9 +15,13 @@ def show():
             "password": password
         }
 
-        response = requests.post(
+#         response = requests.post(
+#     "http://127.0.0.1:8000/auth/signup",
+#     params=user_data
+# )       
+        response=requests.post(
     "http://127.0.0.1:8000/auth/signup",
-    params=user_data
+    json={"email": email, "password": password}
 )
 
         if response.status_code == 200:

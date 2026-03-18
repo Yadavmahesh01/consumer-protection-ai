@@ -1,23 +1,45 @@
-import streamlit as st 
+import streamlit as st
 import requests
+
 def show():
- response = requests.post(
-    "http://127.0.0.1:8000/chat",
-    json={"message": user_input},
-    headers={
-        "Authorization": f"Bearer {st.session_state['token']}"
-    }
-)
+    st.title("Consumer Protection AI Assistant")
 
- if response.status_code == 200:
-    reply = response.json()["response"]
+    if "token" not in st.session_state:
+        st.warning("Please login first")
+        st.stop()
 
-    st.session_state["messages"].append(
-        {"role": "assistant", "content": reply}
-    )
+    if "messages" not in st.session_state:
+        st.session_state["messages"] =[]
 
-    with st.chat_message("assistant"):
-        st.write(reply)
+    for message in st.session_state["messages"]:
+        with st.chat_message(message["role"]):
+            st.write(message["content"])
 
- else:
-    st.error(response.text)
+    user_input = st.chat_input("Ask something...")
+
+    if user_input:
+        st.session_state["messages"].append(
+            {"role": "user", "content": user_input}
+        )
+
+        headers = {
+            "Authorization": f"Bearer {st.session_state['token']}"
+        }
+
+        response = requests.post(
+            "http://127.0.0.1:8000/chat",
+            json={"message": user_input},
+            headers=headers
+        )
+
+        # ⭐ FIX: Indent this block so it belongs to 'if user_input:'
+        if response.status_code == 200:
+            reply = response.json()["response"]
+            st.session_state["messages"].append(
+                {"role": "assistant", "content": reply}
+            )
+
+            with st.chat_message("assistant"):
+                st.write(reply)
+        else:
+            st.error(f"Error: {response.text}")
