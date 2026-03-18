@@ -104,7 +104,21 @@ def get_rag_chain():
 
 
 # Final function used in FastAPI
+# def ask_llm(question: str):
+#     chain = get_rag_chain()
+#     response = chain.invoke(question)
+#     return response.content
+
+
+# Final function used in FastAPI
 def ask_llm(question: str):
     chain = get_rag_chain()
+    
+    # 1. Get the raw answer from the LLM
     response = chain.invoke(question)
+    
+    # 2. Forcefully structure the final output exactly as you want it
+    # formatted_response = f"**Question:** {question}\n\n**Answer:** {response.content}"
+    
+    # 3. Return the strictly formatted response
     return response.content
